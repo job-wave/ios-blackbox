@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="OLED 블랙박스" />
+  <meta name="theme-color" content="#000000" />
+  <title>iOS OLED 블랙박스 웹앱</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    :root {
+      color-scheme: dark;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      color: #f4f4f5;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    .pt-safe { padding-top: max(12px, var(--safe-top)); }
+    .pb-safe { padding-bottom: max(16px, var(--safe-bottom)); }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+
+    .rec-pulse {
+      animation: pulse-dot 1.2s ease-in-out infinite;
+    }
+
+    #blackout-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: #000000;
+      z-index: 9999;
+      touch-action: none;
+    }
+
+    .hud-glass {
+      background: rgba(12, 12, 14, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .sheet-enter {
+      animation: sheetUp 0.22s ease-out forwards;
+    }
+
+    @keyframes sheetUp {
+      from { transform: translateY(24px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    input[type="range"] {
+      accent-color: #ef4444;
+    }
+
+    .scrollable {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+  </style>
+</head>
+<body class="bg-black text-zinc-100">
+
+  <!-- Main App Container -->
+  <div id="app" class="relative w-full h-full flex flex-col bg-black overflow-hidden">
+
+    <!-- Video Preview Layer -->
+    <div class="relative flex-1 w-full h-full bg-zinc-950 flex items-center justify-center overflow-hidden">
+      <video id="camera-preview" class="w-full h-full object-cover" autoplay playsinline muted></video>
+
+      <!-- Placeholder / Permission State -->
+      <div id="camera-placeholder" class="absolute inset-0 flex flex-col items-center justify-center px-6 text-center bg-gradient-to-b from-zinc-950 via-zinc-900 to-black z-10">
+        <div class="w-16 h-16 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-4">
+          <i data-lucide="video" class="w-8 h-8 text-zinc-400"></i>
+        </div>
+        <h1 class="text-lg font-semibold text-white mb-2">iOS OLED 블랙박스</h1>
+        <p id="placeholder-msg" class="text-sm text-zinc-400 max-w-xs leading-relaxed mb-6">
+          후면 카메라 최고 화질로 촬영하며, 순수 검은색 절전 화면으로 OLED 발열과 배터리를 아낄 수 있습니다.
+        </p>
+        <button id="btn-enable-camera" class="px-5 py-3 rounded-xl bg-red-600 hover:bg-red-500 active:scale-95 transition text-sm font-semibold text-white flex items-center gap-2 shadow-lg shadow-red-900/30">
+          <i data-lucide="camera" class="w-4 h-4"></i>
+          카메라 연결하기
+        </button>
+        <p class="text-[11px] text-zinc-500 mt-4 max-w-xs leading-relaxed">
+          iOS Safari는 HTTPS 환경과 화면 켜짐 유지가 필요합니다.<br/>
+          녹화 중 홈 화면으로 나가면 OS 정책상 촬영이 중단됩니다.
+        </p>
+      </div>
+
+      <!-- Subtle Impact Flash -->
+      <div id="impact-flash" class="pointer-events-none absolute inset-0 border-4 border-amber-400 opacity-0 transition-opacity duration-300 z-20"></div>
+
+      <!-- Top HUD Bar -->
+      <div class="absolute top-0 left-0 right-0 pt-safe px-3 sm:px-4 z-30 flex items-start justify-between gap-2 pointer-events-none">
+        <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+          <div id="status-badge" class="hud-glass rounded-full px-3 py-1.5 flex items-center gap-2 text-xs font-semibold">
+            <span id="status-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
+            <span id="status-text" class="text-zinc-200">대기</span>
+            <span id="rec-timer" class="font-mono text-zinc-100 tabular-nums hidden">00:00</span>
+          </div>
+
+          <div id="res-badge" class="hud-glass rounded-full px-2.5 py-1.5 text-[11px] font-medium text-zinc-300 font-mono tabular-nums">
+            --
+          </div>
+
+          <div id="wakelock-badge" class="hud-glass rounded-full px-2.5 py-1.5 text-[11px] font-medium text-zinc-400 flex items-center gap-1">
+            <i data-lucide="sun" class="w-3 h-3"></i>
+            <span id="wakelock-text">잠금방지 OFF</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 pointer-events-auto shrink-0">
+          <button id="btn-clips" class="hud-glass relative rounded-full w-10 h-10 flex items-center justify-center text-zinc-200 active:scale-95 transition" title="저장된 영상">
+            <i data-lucide="film" class="w-4 h-4"></i>
+            <span id="clips-count-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+          </button>
+          <button id="btn-settings" class="hud-glass rounded-full w-10 h-10 flex items-center justify-center text-zinc-200 active:scale-95 transition" title="설정">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Current Segment / Lock Info Overlay -->
+      <div id="live-meta-bar" class="hidden absolute bottom-28 sm:bottom-32 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
+        <div class="hud-glass rounded-xl px-3 py-1.5 flex items-center gap-3 text-[11px] font-mono text-zinc-300">
+          <span id="segment-info">클립 #1 · 00:00</span>
+          <span id="storage-info" class="text-zinc-400">0 MB</span>
+        </div>
+        <div id="locked-pill" class="hidden hud-glass rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-amber-300 flex items-center gap-1 border-amber-400/40">
+          <i data-lucide="lock" class="w-3 h-3"></i>
+          보호됨
+        </div>
+      </div>
+
+      <!-- Bottom Control Dock -->
+      <div class="absolute bottom-0 left-0 right-0 pb-safe px-4 pt-6 bg-gradient-to-t from-black via-black/80 to-transparent z-30">
+        <div class="max-w-md mx-auto flex items-center justify-between gap-3">
+          <!-- Blackout Power-Save Button -->
+          <button id="btn-blackout" class="flex-1 hud-glass rounded-2xl py-3 px-2 flex flex-col items-center justify-center gap-1 text-zinc-200 active:scale-95 transition">
+            <i data-lucide="moon" class="w-5 h-5 text-indigo-300"></i>
+            <span class="text-[11px] font-medium whitespace-nowrap">절전 화면</span>
+          </button>
+
+          <!-- Main Record Button -->
+          <button id="btn-record" class="w-20 h-20 rounded-full border-4 border-white/80 bg-black/50 flex items-center justify-center active:scale-95 transition shrink-0 shadow-xl" title="녹화 시작/정지">
+            <div id="record-inner" class="w-14 h-14 rounded-full bg-red-600 transition-all duration-200"></div>
+          </button>
+
+          <!-- Lock Current Clip Button -->
+          <button id="btn-lock-clip" class="flex-1 hud-glass rounded-2xl py-3 px-2 flex flex-col items-center justify-center gap-1 text-zinc-200 active:scale-95 transition disabled:opacity-40" disabled>
+            <i id="lock-icon" data-lucide="shield" class="w-5 h-5 text-amber-300"></i>
+            <span id="lock-btn-text" class="text-[11px] font-medium whitespace-nowrap">구간 잠금</span>
+          </button>
+        </div>
+
+        <div class="mt-3 text-center">
+          <p id="dock-hint" class="text-[11px] text-zinc-400">
+            녹화 중 <span class="text-zinc-200 font-medium">절전 화면</span>을 누르면 OLED 픽셀이 꺼져 발열을 줄입니다.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OLED Blackout Overlay (Pure #000000) -->
+  <div id="blackout-overlay" class="hidden flex flex-col items-center justify-center">
+    <!-- Drifting dim indicator to prevent OLED burn-in -->
+    <div id="blackout-indicator" class="pointer-events-none flex flex-col items-center gap-2 transition-all duration-1000" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);">
+      <div class="flex items-center gap-2 opacity-20">
+        <span id="bo-dot" class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+        <span id="bo-clock" class="text-xs font-mono text-zinc-500 tabular-nums">00:00</span>
+      </div>
+      <span id="bo-hint" class="text-[10px] text-zinc-800 tracking-tight transition-opacity duration-700">
+        두 번 탭 또는 길게 눌러 해제
+      </span>
+    </div>
+  </div>
+
+  <!-- Settings Modal Sheet -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="sheet-enter w-full max-w-md max-h-[88vh] bg-zinc-950 border-t sm:border border-zinc-800 rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-zinc-800 shrink-0">
+        <h2 class="text-base font-semibold text-white flex items-center gap-2">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4 text-zinc-400"></i>
+          촬영 및 절전 설정
+        </h2>
+        <button id="btn-close-settings" class="w-8 h-8 rounded-full bg-zinc-900 flex items-center justify-center text-zinc-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="scrollable px-5 py-4 space-y-5 text-sm">
+        <!-- Quality -->
+        <div>
+          <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wide mb-2">화질 프리셋 (기종 최대치 자동 요청)</label>
+          <select id="opt-quality" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-red-500">
+            <option value="max">최고 화질 자동 (4K / 60fps 우선)</option>
+            <option value="1080p60">Full HD 1080p · 60fps (권장)</option>
+            <option value="1080p30">Full HD 1080p · 30fps (발열 절감)</option>
+            <option value="720p30">HD 720p · 30fps (장시간 녹화)</option>
+          </select>
+          <p class="text-[11px] text-zinc-500 mt-1.5">iPhone Safari는 기기가 허용하는 최대 해상도로 자동 조정합니다. 실제 적용값은 상단 배지에 표시됩니다.</p>
+        </div>
+
+        <!-- Loop duration -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-zinc-400 mb-2">분할 저장 단위</label>
+            <select id="opt-segment" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white">
+              <option value="60">1분 (안정적)</option>
+              <option value="180" selected>3분 (권장)</option>
+              <option value="300">5분</option>
+              <option value="0">연속 녹화</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-zinc-400 mb-2">루프 최대 클립</label>
+            <select id="opt-max-clips" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white">
+              <option value="3">최근 3개</option>
+              <option value="5" selected>최근 5개</option>
+              <option value="10">최근 10개</option>
+              <option value="0">제한 없음</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Auto blackout -->
+        <div>
+          <label class="block text-xs font-semibold text-zinc-400 mb-2">녹화 시작 후 자동 절전 화면</label>
+          <select id="opt-auto-blackout" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white">
+            <option value="0">사용 안 함 (수동 전환)</option>
+            <option value="10" selected>10초 후 자동 켜짐</option>
+            <option value="30">30초 후 자동 켜짐</option>
+            <option value="60">1분 후 자동 켜짐</option>
+          </select>
+        </div>
+
+        <!-- Toggles -->
+        <div class="space-y-3 pt-1">
+          <div class="flex items-center justify-between gap-3 bg-zinc-900/70 border border-zinc-800/80 rounded-xl px-3.5 py-3">
+            <div>
+              <div class="text-sm font-medium text-white">오디오 동시 녹음</div>
+              <div class="text-[11px] text-zinc-500">마이크 권한 필요 · 타인 간 대화 녹음 주의</div>
+            </div>
+            <input id="opt-audio" type="checkbox" class="w-5 h-5 accent-red-600 rounded" />
+          </div>
+
+          <div class="flex items-center justify-between gap-3 bg-zinc-900/70 border border-zinc-800/80 rounded-xl px-3.5 py-3">
+            <div>
+              <div class="text-sm font-medium text-white">절전 화면 미세 시계 표시</div>
+              <div class="text-[11px] text-zinc-500">끄면 완전한 #000000 순수 블랙 화면 유지</div>
+            </div>
+            <input id="opt-bo-clock" type="checkbox" checked class="w-5 h-5 accent-red-600 rounded" />
+          </div>
+
+          <div class="flex items-center justify-between gap-3 bg-zinc-900/70 border border-zinc-800/80 rounded-xl px-3.5 py-3">
+            <div>
+              <div class="text-sm font-medium text-white">충격 감지 자동 잠금</div>
+              <div class="text-[11px] text-zinc-500">iOS 모션 센서 권한 요청 · 급정거 시 보호</div>
+            </div>
+            <input id="opt-impact" type="checkbox" class="w-5 h-5 accent-red-600 rounded" />
+          </div>
+
+          <div id="impact-sensitivity-wrap" class="hidden px-1">
+            <div class="flex justify-between text-xs text-zinc-400 mb-1">
+              <span>충격 민감도 (G)</span>
+              <span id="impact-val" class="font-mono text-amber-300">2.2 G</span>
+            </div>
+            <input id="opt-impact-threshold" type="range" min="1.2" max="4.0" step="0.2" value="2.2" class="w-full" />
+          </div>
+
+          <div class="flex items-center justify-between gap-3 bg-zinc-900/70 border border-zinc-800/80 rounded-xl px-3.5 py-3">
+            <div>
+              <div class="text-sm font-medium text-white">카메라 전환 (후면 / 전면)</div>
+              <div class="text-[11px] text-zinc-500" id="facing-label">현재: 후면 카메라</div>
+            </div>
+            <button id="btn-switch-cam" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-white">
+              전환
+            </button>
+          </div>
+        </div>
+
+        <!-- Technical Status Info -->
+        <div class="rounded-xl bg-zinc-900/50 border border-zinc-800 p-3.5 text-[11px] text-zinc-400 space-y-1 leading-relaxed">
+          <div class="font-semibold text-zinc-300 mb-1">iOS Safari 권장 사용 팁</div>
+          <div>• Safari 하단 공유 → <span class="text-zinc-200">홈 화면에 추가</span>로 전체 화면 앱처럼 실행하세요.</div>
+          <div>• 고화질 4K 영상은 메모리(RAM)를 빠르게 쓰므로 분할 저장(1~3분)을 권장합니다.</div>
+          <div id="codec-info" class="font-mono text-zinc-500 pt-1">지원 코덱 확인 중...</div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-zinc-800 shrink-0 pb-safe">
+        <button id="btn-apply-settings" class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 active:scale-[0.99] transition text-sm font-semibold text-white">
+          설정 적용
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clips Library Modal Sheet -->
+  <div id="clips-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="sheet-enter w-full max-w-lg max-h-[88vh] bg-zinc-950 border-t sm:border border-zinc-800 rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-zinc-800 shrink-0">
+        <div>
+          <h2 class="text-base font-semibold text-white flex items-center gap-2">
+            <i data-lucide="film" class="w-4 h-4 text-zinc-400"></i>
+            저장된 영상 클립
+          </h2>
+          <p id="clips-summary" class="text-[11px] text-zinc-500 mt-0.5">0개 · 총 0 MB (브라우저 메모리)</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-clear-unlocked" class="px-2.5 py-1.5 rounded-lg bg-zinc-900 text-[11px] text-zinc-400 hover:text-red-400 border border-zinc-800">
+            일반 삭제
+          </button>
+          <button id="btn-close-clips" class="w-8 h-8 rounded-full bg-zinc-900 flex items-center justify-center text-zinc-400 hover:text-white">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Preview Player (shown when a clip is selected) -->
+      <div id="clip-player-wrap" class="hidden bg-black border-b border-zinc-800 p-3 shrink-0">
+        <video id="clip-player" controls playsinline class="w-full max-h-56 rounded-xl bg-zinc-900"></video>
+        <div class="flex items-center justify-between mt-2 px-1">
+          <span id="clip-player-title" class="text-xs font-medium text-zinc-300 truncate"></span>
+          <button id="btn-close-player" class="text-xs text-zinc-400 hover:text-white px-2 py-0.5">닫기</button>
+        </div>
+      </div>
+
+      <div id="clips-list" class="scrollable flex-1 p-4 space-y-2.5 pb-safe">
+        <div class="py-12 text-center text-zinc-500 text-sm">
+          아직 저장된 영상이 없습니다.<br/>
+          <span class="text-xs text-zinc-600">녹화를 시작하고 분할 저장 또는 정지하면 이곳에 나타납니다.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-[10000] opacity-0 transition-opacity duration-200">
+    <div id="toast-inner" class="hud-glass rounded-full px-4 py-2 text-xs font-medium text-white shadow-xl whitespace-nowrap"></div>
+  </div>
+
+  <script>
+    const state = {
+      stream: null,
+      mediaRecorder: null,
+      mimeType: '',
+      isRecording: false,
+      isBlackout: false,
+      wakeLock: null,
+      facingMode: 'environment',
+      clips: [],
+      clipCounter: 0,
+      currentChunks: [],
+      currentClipLocked: false,
+      currentChunkBytes: 0,
+      recStartTime: 0,
+      segStartTime: 0,
+      timerInterval: null,
+      segmentTimeout: null,
+      autoBlackoutTimeout: null,
+      driftInterval: null,
+      lastTapTime: 0,
+      holdTimeout: null,
+      motionListening: false,
+      lastImpactAt: 0,
+      settings: {
+        quality: 'max',
+        segmentSec: 180,
+        maxClips: 5,
+        autoBlackoutSec: 10,
+        audio: false,
+        showBlackoutClock: true,
+        impactEnabled: false,
+        impactThreshold: 2.2
+      }
+    };
+
+    const QUALITY_MAP = {
+      max: { width: 3840, height: 2160, fps: 60, bitrate: 16000000, label: '최고 화질' },
+      '1080p60': { width: 1920, height: 1080, fps: 60, bitrate: 10000000, label: '1080p60' },
+      '1080p30': { width: 1920, height: 1080, fps: 30, bitrate: 6000000, label: '1080p30' },
+      '720p30': { width: 1280, height: 720, fps: 30, bitrate: 3000000, label: '720p30' }
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    function loadSettings() {
+      try {
+        const saved = localStorage.getItem('ios_blackbox_settings_v1');
+        if (saved) {
+          state.settings = { ...state.settings, ...JSON.parse(saved) };
+        }
+      } catch (e) {}
+      el('opt-quality').value = state.settings.quality;
+      el('opt-segment').value = String(state.settings.segmentSec);
+      el('opt-max-clips').value = String(state.settings.maxClips);
+      el('opt-auto-blackout').value = String(state.settings.autoBlackoutSec);
+      el('opt-audio').checked = state.settings.audio;
+      el('opt-bo-clock').checked = state.settings.showBlackoutClock;
+      el('opt-impact').checked = state.settings.impactEnabled;
+      el('opt-impact-threshold').value = String(state.settings.impactThreshold);
+      el('impact-val').textContent = `${state.settings.impactThreshold.toFixed(1)} G`;
+      el('impact-sensitivity-wrap').classList.toggle('hidden', !state.settings.impactEnabled);
+    }
+
+    function saveSettings() {
+      try {
+        localStorage.setItem('ios_blackbox_settings_v1', JSON.stringify(state.settings));
+      } catch (e) {}
+    }
+
+    let toastTimer = null;
+    function showToast(msg, duration = 2200) {
+      const toast = el('toast');
+      el('toast-inner').textContent = msg;
+      toast.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toast.style.opacity = '0'; }, duration);
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      if (h > 0) {
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      }
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function pickBestMimeType() {
+      if (typeof MediaRecorder === 'undefined') return '';
+      const candidates = [
+        'video/mp4;codecs=hvc1',
+        'video/mp4;codecs=avc1.640028',
+        'video/mp4;codecs=avc1',
+        'video/mp4',
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm'
+      ];
+      for (const mime of candidates) {
+        if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(mime)) {
+          return mime;
+        }
+      }
+      return '';
+    }
+
+    function updateCodecInfo() {
+      state.mimeType = pickBestMimeType();
+      el('codec-info').textContent = state.mimeType
+        ? `녹화 포맷: ${state.mimeType}`
+        : 'MediaRecorder 미지원 브라우저';
+    }
+
+    async function requestWakeLock() {
+      if (!('wakeLock' in navigator)) {
+        el('wakelock-text').textContent = '미지원';
+        return;
+      }
+      try {
+        if (state.wakeLock) return;
+        state.wakeLock = await navigator.wakeLock.request('screen');
+        el('wakelock-text').textContent = '화면꺼짐 방지';
+        el('wakelock-badge').classList.remove('text-zinc-400');
+        el('wakelock-badge').classList.add('text-emerald-300');
+        state.wakeLock.addEventListener('release', () => {
+          state.wakeLock = null;
+          el('wakelock-text').textContent = '잠금방지 OFF';
+          el('wakelock-badge').classList.add('text-zinc-400');
+          el('wakelock-badge').classList.remove('text-emerald-300');
+        });
+      } catch (e) {
+        el('wakelock-text').textContent = '잠금방지 OFF';
+      }
+    }
+
+    async function releaseWakeLock() {
+      if (state.wakeLock) {
+        try { await state.wakeLock.release(); } catch (e) {}
+        state.wakeLock = null;
+      }
+    }
+
+    async function initCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        el('placeholder-msg').textContent = '이 브라우저 또는 환경에서는 카메라 API(getUserMedia)에 접근할 수 없습니다. HTTPS 환경의 iOS Safari에서 열어주세요.';
+        showToast('카메라 API를 사용할 수 없는 환경입니다.');
+        return false;
+      }
+
+      if (state.stream) {
+        state.stream.getTracks().forEach(t => t.stop());
+        state.stream = null;
+      }
+
+      const preset = QUALITY_MAP[state.settings.quality] || QUALITY_MAP.max;
+      const constraints = {
+        video: {
+          facingMode: { ideal: state.facingMode },
+          width: { ideal: preset.width },
+          height: { ideal: preset.height },
+          frameRate: { ideal: preset.fps }
+        },
+        audio: state.settings.audio
+      };
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        state.stream = stream;
+        const preview = el('camera-preview');
+        preview.srcObject = stream;
+        await preview.play().catch(() => {});
+
+        el('camera-placeholder').classList.add('hidden');
+
+        const vTrack = stream.getVideoTracks()[0];
+        if (vTrack && vTrack.getSettings) {
+          const s = vTrack.getSettings();
+          const w = s.width || preset.width;
+          const h = s.height || preset.height;
+          const fps = s.frameRate ? Math.round(s.frameRate) : preset.fps;
+          el('res-badge').textContent = `${w}×${h} · ${fps}fps`;
+        } else {
+          el('res-badge').textContent = preset.label;
+        }
+        el('facing-label').textContent = `현재: ${state.facingMode === 'environment' ? '후면 카메라' : '전면 카메라'}`;
+        showToast('카메라가 연결되었습니다.');
+        return true;
+      } catch (err) {
+        console.error(err);
+        el('camera-placeholder').classList.remove('hidden');
+        el('placeholder-msg').textContent = `카메라 연결 실패: ${err.name === 'NotAllowedError' ? '권한이 거부되었습니다. Safari 설정에서 카메라를 허용해주세요.' : err.message || '장치에 접근할 수 없습니다.'}`;
+        showToast('카메라 권한을 확인해주세요.');
+        return false;
+      }
+    }
+
+    function startSegmentRecorder() {
+      if (!state.stream || !state.isRecording) return;
+
+      state.currentChunks = [];
+      state.currentChunkBytes = 0;
+      state.currentClipLocked = false;
+      state.segStartTime = Date.now();
+      state.clipCounter += 1;
+      const segNum = state.clipCounter;
+      const segStarted = new Date();
+      updateLockUI();
+
+      const preset = QUALITY_MAP[state.settings.quality] || QUALITY_MAP.max;
+      const options = { videoBitsPerSecond: preset.bitrate };
+      if (state.mimeType) options.mimeType = state.mimeType;
+
+      let recorder;
+      try {
+        recorder = new MediaRecorder(state.stream, options);
+      } catch (e) {
+        recorder = new MediaRecorder(state.stream);
+      }
+      state.mediaRecorder = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          state.currentChunks.push(ev.data);
+          state.currentChunkBytes += ev.data.size;
+        }
+      };
+
+      recorder.onstop = () => {
+        if (state.currentChunks.length > 0) {
+          const type = recorder.mimeType || state.mimeType || 'video/mp4';
+          const blob = new Blob(state.currentChunks, { type });
+          const ext = type.includes('webm') ? 'webm' : 'mp4';
+          const pad = (n) => String(n).padStart(2, '0');
+          const stamp = `${segStarted.getFullYear()}${pad(segStarted.getMonth()+1)}${pad(segStarted.getDate())}_${pad(segStarted.getHours())}${pad(segStarted.getMinutes())}${pad(segStarted.getSeconds())}`;
+          const filename = `blackbox_${stamp}_${state.currentClipLocked ? 'LOCK_' : ''}${segNum}.${ext}`;
+
+          const clip = {
+            id: `${Date.now()}_${segNum}`,
+            num: segNum,
+            filename,
+            blob,
+            url: URL.createObjectURL(blob),
+            size: blob.size,
+            durationSec: Math.max(1, Math.round((Date.now() - state.segStartTime) / 1000)),
+            createdAt: segStarted.toLocaleTimeString('ko-KR', { hour12: false }),
+            locked: state.currentClipLocked
+          };
+
+          state.clips.unshift(clip);
+          enforceLoopLimit();
+          renderClips();
+          updateClipBadge();
+        }
+        state.currentChunks = [];
+        state.currentChunkBytes = 0;
+
+        if (state.isRecording) {
+          startSegmentRecorder();
+        }
+      };
+
+      try {
+        recorder.start(1000);
+      } catch (e) {
+        recorder.start();
+      }
+
+      clearTimeout(state.segmentTimeout);
+      if (state.settings.segmentSec > 0) {
+        state.segmentTimeout = setTimeout(() => {
+          if (state.isRecording && state.mediaRecorder && state.mediaRecorder.state === 'recording') {
+            state.mediaRecorder.stop();
+          }
+        }, state.settings.segmentSec * 1000);
+      }
+    }
+
+    function enforceLoopLimit() {
+      const limit = state.settings.maxClips;
+      if (!limit || limit <= 0) return;
+
+      let unlockedIndices = [];
+      for (let i = state.clips.length - 1; i >= 0; i--) {
+        if (!state.clips[i].locked) unlockedIndices.push(i);
+      }
+
+      while (state.clips.length > limit && unlockedIndices.length > 0) {
+        const removeIdx = unlockedIndices.shift();
+        const [removed] = state.clips.splice(removeIdx, 1);
+        if (removed && removed.url) URL.revokeObjectURL(removed.url);
+        unlockedIndices = [];
+        for (let i = state.clips.length - 1; i >= 0; i--) {
+          if (!state.clips[i].locked) unlockedIndices.push(i);
+        }
+      }
+    }
+
+    async function toggleRecording() {
+      if (state.isRecording) {
+        stopRecording();
+        return;
+      }
+
+      if (!state.stream) {
+        const ok = await initCamera();
+        if (!ok) return;
+      }
+
+      if (typeof MediaRecorder === 'undefined') {
+        showToast('이 브라우저는 동영상 녹화를 지원하지 않습니다.');
+        return;
+      }
+
+      state.isRecording = true;
+      state.recStartTime = Date.now();
+      await requestWakeLock();
+      if (state.settings.impactEnabled) {
+        await enableMotionListener(false);
+      }
+
+      startSegmentRecorder();
+      updateRecordingUI();
+
+      clearInterval(state.timerInterval);
+      state.timerInterval = setInterval(updateTimers, 500);
+      updateTimers();
+
+      clearTimeout(state.autoBlackoutTimeout);
+      if (state.settings.autoBlackoutSec > 0) {
+        state.autoBlackoutTimeout = setTimeout(() => {
+          if (state.isRecording && !state.isBlackout) {
+            enterBlackout();
+          }
+        }, state.settings.autoBlackoutSec * 1000);
+      }
+      showToast('블랙박스 녹화를 시작했습니다.');
+    }
+
+    function stopRecording() {
+      state.isRecording = false;
+      clearTimeout(state.segmentTimeout);
+      clearTimeout(state.autoBlackoutTimeout);
+      clearInterval(state.timerInterval);
+
+      if (state.mediaRecorder && state.mediaRecorder.state === 'recording') {
+        try { state.mediaRecorder.stop(); } catch (e) {}
+      }
+
+      releaseWakeLock();
+      updateRecordingUI();
+      showToast('녹화를 중지하고 클립을 저장했습니다.');
+    }
+
+    function updateRecordingUI() {
+      const inner = el('record-inner');
+      const dot = el('status-dot');
+      const text = el('status-text');
+      const timer = el('rec-timer');
+      const meta = el('live-meta-bar');
+      const lockBtn = el('btn-lock-clip');
+
+      if (state.isRecording) {
+        inner.className = 'w-8 h-8 rounded-md bg-red-500 transition-all duration-200';
+        dot.className = 'w-2 h-2 rounded-full bg-red-500 rec-pulse';
+        text.textContent = 'REC';
+        timer.classList.remove('hidden');
+        meta.classList.remove('hidden');
+        lockBtn.disabled = false;
+      } else {
+        inner.className = 'w-14 h-14 rounded-full bg-red-600 transition-all duration-200';
+        dot.className = 'w-2 h-2 rounded-full bg-zinc-500';
+        text.textContent = '대기';
+        timer.classList.add('hidden');
+        meta.classList.add('hidden');
+        lockBtn.disabled = true;
+        state.currentClipLocked = false;
+        updateLockUI();
+      }
+    }
+
+    function updateLockUI() {
+      el('locked-pill').classList.toggle('hidden', !state.currentClipLocked);
+      el('lock-btn-text').textContent = state.currentClipLocked ? '잠금됨' : '구간 잠금';
+    }
+
+    function lockCurrentSegment(reason = '수동') {
+      if (!state.isRecording) return;
+      state.currentClipLocked = true;
+      updateLockUI();
+      const flash = el('impact-flash');
+      flash.style.opacity = '1';
+      setTimeout(() => { flash.style.opacity = '0'; }, 350);
+      showToast(`현재 클립 잠금 완료 (${reason})`);
+    }
+
+    function updateTimers() {
+      if (!state.isRecording) return;
+      const totalSec = (Date.now() - state.recStartTime) / 1000;
+      const segSec = (Date.now() - state.segStartTime) / 1000;
+      el('rec-timer').textContent = formatTime(totalSec);
+      el('segment-info').textContent = `클립 #${state.clipCounter} · ${formatTime(segSec)}`;
+      el('storage-info').textContent = formatBytes(state.currentChunkBytes);
+      el('bo-clock').textContent = formatTime(totalSec);
+    }
+
+    function enterBlackout() {
+      state.isBlackout = true;
+      el('blackout-overlay').classList.remove('hidden');
+      const ind = el('blackout-indicator');
+      ind.style.display = state.settings.showBlackoutClock ? 'flex' : 'none';
+      el('bo-dot').className = state.isRecording
+        ? 'w-1.5 h-1.5 rounded-full bg-red-600 rec-pulse'
+        : 'w-1.5 h-1.5 rounded-full bg-zinc-700';
+
+      el('bo-hint').style.opacity = '1';
+      setTimeout(() => { el('bo-hint').style.opacity = '0.08'; }, 2200);
+
+      // Pause preview element rendering overhead (video track continues recording)
+      el('camera-preview').style.opacity = '0';
+
+      clearInterval(state.driftInterval);
+      state.driftInterval = setInterval(() => {
+        if (!state.settings.showBlackoutClock) return;
+        const x = 30 + Math.random() * 40;
+        const y = 30 + Math.random() * 40;
+        ind.style.left = `${x}%`;
+        ind.style.top = `${y}%`;
+      }, 45000);
+    }
+
+    function exitBlackout() {
+      state.isBlackout = false;
+      el('blackout-overlay').classList.add('hidden');
+      el('camera-preview').style.opacity = '1';
+      clearInterval(state.driftInterval);
+      showToast('절전 화면을 해제했습니다.');
+    }
+
+    function handleMotion(ev) {
+      if (!state.isRecording || !state.settings.impactEnabled) return;
+      const acc = ev.accelerationIncludingGravity || ev.acceleration;
+      if (!acc) return;
+      const total = Math.sqrt((acc.x || 0) ** 2 + (acc.y || 0) ** 2 + (acc.z || 0) ** 2);
+      const gForce = total / 9.81;
+      const now = Date.now();
+      if (gForce >= state.settings.impactThreshold && now - state.lastImpactAt > 5000) {
+        state.lastImpactAt = now;
+        lockCurrentSegment(`충격 ${gForce.toFixed(1)}G`);
+      }
+    }
+
+    async function enableMotionListener(showFeedback = true) {
+      if (typeof DeviceMotionEvent === 'undefined') {
+        if (showFeedback) showToast('모션 센서를 지원하지 않는 기기입니다.');
+        return false;
+      }
+      if (typeof DeviceMotionEvent.requestPermission === 'function') {
+        try {
+          const perm = await DeviceMotionEvent.requestPermission();
+          if (perm !== 'granted') {
+            if (showFeedback) showToast('모션 센서 권한이 거부되었습니다.');
+            return false;
+          }
+        } catch (e) {
+          if (showFeedback) showToast('모션 권한 요청 중 오류가 발생했습니다.');
+          return false;
+        }
+      }
+      if (!state.motionListening) {
+        window.addEventListener('devicemotion', handleMotion);
+        state.motionListening = true;
+      }
+      if (showFeedback) showToast('충격 감지 센서가 활성화되었습니다.');
+      return true;
+    }
+
+    function updateClipBadge() {
+      const badge = el('clips-count-badge');
+      const count = state.clips.length;
+      if (count > 0) {
+        badge.textContent = String(count);
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function renderClips() {
+      const list = el('clips-list');
+      const totalBytes = state.clips.reduce((sum, c) => sum + c.size, 0);
+      el('clips-summary').textContent = `${state.clips.length}개 · 총 ${formatBytes(totalBytes)} (브라우저 메모리)`;
+
+      if (state.clips.length === 0) {
+        list.innerHTML = `
+          <div class="py-12 text-center text-zinc-500 text-sm">
+            아직 저장된 영상이 없습니다.<br/>
+            <span class="text-xs text-zinc-600">녹화를 시작하고 분할 저장 또는 정지하면 이곳에 나타납니다.</span>
+          </div>`;
+        return;
+      }
+
+      list.innerHTML = state.clips.map((c) => `
+        <div class="rounded-2xl bg-zinc-900 border ${c.locked ? 'border-amber-500/40' : 'border-zinc-800'} p-3 flex items-center justify-between gap-3">
+          <button data-action="play" data-id="${c.id}" class="flex items-center gap-3 min-w-0 flex-1 text-left">
+            <div class="w-11 h-11 rounded-xl bg-zinc-800 flex items-center justify-center shrink-0">
+              <i data-lucide="play" class="w-4 h-4 text-zinc-200 ml-0.5"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-sm font-medium text-white truncate">클립 #${c.num} · ${c.createdAt}</span>
+                ${c.locked ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold shrink-0">잠금</span>' : ''}
+              </div>
+              <div class="text-[11px] text-zinc-400 font-mono">${formatTime(c.durationSec)} · ${formatBytes(c.size)}</div>
+            </div>
+          </button>
+          <div class="flex items-center gap-1 shrink-0">
+            <button data-action="lock" data-id="${c.id}" class="w-9 h-9 rounded-xl bg-zinc-800/80 flex items-center justify-center ${c.locked ? 'text-amber-300' : 'text-zinc-400'}" title="잠금 전환">
+              <i data-lucide="${c.locked ? 'lock' : 'unlock'}" class="w-4 h-4"></i>
+            </button>
+            <a href="${c.url}" download="${c.filename}" class="w-9 h-9 rounded-xl bg-zinc-800/80 flex items-center justify-center text-zinc-200" title="다운로드">
+              <i data-lucide="download" class="w-4 h-4"></i>
+            </a>
+            <button data-action="delete" data-id="${c.id}" class="w-9 h-9 rounded-xl bg-zinc-800/80 flex items-center justify-center text-zinc-400 hover:text-red-400" title="삭제">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function bindEvents() {
+      el('btn-enable-camera').addEventListener('click', initCamera);
+      el('btn-record').addEventListener('click', toggleRecording);
+      el('btn-blackout').addEventListener('click', enterBlackout);
+      el('btn-lock-clip').addEventListener('click', () => lockCurrentSegment('수동'));
+
+      // Blackout double-tap or long-press unlock
+      const bo = el('blackout-overlay');
+      bo.addEventListener('pointerdown', (e) => {
+        const now = Date.now();
+        if (now - state.lastTapTime < 320) {
+          clearTimeout(state.holdTimeout);
+          state.lastTapTime = 0;
+          exitBlackout();
+          return;
+        }
+        state.lastTapTime = now;
+        clearTimeout(state.holdTimeout);
+        state.holdTimeout = setTimeout(() => {
+          exitBlackout();
+        }, 1200);
+      });
+      bo.addEventListener('pointerup', () => clearTimeout(state.holdTimeout));
+      bo.addEventListener('pointercancel', () => clearTimeout(state.holdTimeout));
+
+      // Settings modal
+      el('btn-settings').addEventListener('click', () => el('settings-modal').classList.remove('hidden'));
+      el('btn-close-settings').addEventListener('click', () => el('settings-modal').classList.add('hidden'));
+      el('opt-impact').addEventListener('change', async (e) => {
+        el('impact-sensitivity-wrap').classList.toggle('hidden', !e.target.checked);
+        if (e.target.checked) {
+          await enableMotionListener(true);
+        }
+      });
+      el('opt-impact-threshold').addEventListener('input', (e) => {
+        el('impact-val').textContent = `${Number(e.target.value).toFixed(1)} G`;
+      });
+      el('btn-switch-cam').addEventListener('click', async () => {
+        if (state.isRecording) {
+          showToast('녹화 중에는 카메라를 전환할 수 없습니다.');
+          return;
+        }
+        state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+        await initCamera();
+      });
+      el('btn-apply-settings').addEventListener('click', async () => {
+        const prevQuality = state.settings.quality;
+        const prevAudio = state.settings.audio;
+        state.settings.quality = el('opt-quality').value;
+        state.settings.segmentSec = Number(el('opt-segment').value);
+        state.settings.maxClips = Number(el('opt-max-clips').value);
+        state.settings.autoBlackoutSec = Number(el('opt-auto-blackout').value);
+        state.settings.audio = el('opt-audio').checked;
+        state.settings.showBlackoutClock = el('opt-bo-clock').checked;
+        state.settings.impactEnabled = el('opt-impact').checked;
+        state.settings.impactThreshold = Number(el('opt-impact-threshold').value);
+        saveSettings();
+        el('settings-modal').classList.add('hidden');
+
+        if (!state.isRecording && state.stream && (prevQuality !== state.settings.quality || prevAudio !== state.settings.audio)) {
+          await initCamera();
+        }
+        showToast('설정이 적용되었습니다.');
+      });
+
+      // Clips modal
+      el('btn-clips').addEventListener('click', () => {
+        renderClips();
+        el('clips-modal').classList.remove('hidden');
+      });
+      el('btn-close-clips').addEventListener('click', () => {
+        el('clips-modal').classList.add('hidden');
+        el('clip-player').pause();
+      });
+      el('btn-close-player').addEventListener('click', () => {
+        el('clip-player').pause();
+        el('clip-player-wrap').classList.add('hidden');
+      });
+      el('btn-clear-unlocked').addEventListener('click', () => {
+        const before = state.clips.length;
+        state.clips = state.clips.filter((c) => {
+          if (c.locked) return true;
+          URL.revokeObjectURL(c.url);
+          return false;
+        });
+        const removed = before - state.clips.length;
+        renderClips();
+        updateClipBadge();
+        showToast(removed > 0 ? `일반 클립 ${removed}개를 삭제했습니다.` : '삭제할 일반 클립이 없습니다.');
+      });
+
+      el('clips-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const id = btn.dataset.id;
+        const idx = state.clips.findIndex((c) => c.id === id);
+        if (idx === -1) return;
+        const clip = state.clips[idx];
+
+        if (action === 'play') {
+          el('clip-player').src = clip.url;
+          el('clip-player-title').textContent = clip.filename;
+          el('clip-player-wrap').classList.remove('hidden');
+          el('clip-player').play().catch(() => {});
+        } else if (action === 'lock') {
+          clip.locked = !clip.locked;
+          renderClips();
+          showToast(clip.locked ? '클립을 잠금 보호했습니다.' : '잠금을 해제했습니다.');
+        } else if (action === 'delete') {
+          if (clip.locked) {
+            showToast('잠긴 클립입니다. 먼저 잠금을 해제하세요.');
+            return;
+          }
+          URL.revokeObjectURL(clip.url);
+          state.clips.splice(idx, 1);
+          renderClips();
+          updateClipBadge();
+          showToast('클립을 삭제했습니다.');
+        }
+      });
+
+      // Re-acquire wakeLock & warn if backgrounded while recording
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && state.isRecording) {
+          requestWakeLock();
+        }
+      });
+    }
+
+    // Init
+    loadSettings();
+    updateCodecInfo();
+    bindEvents();
+    if (window.lucide) lucide.createIcons();
+  </script>
+</body>
+</html>
