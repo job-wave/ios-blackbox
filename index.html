@@ -136,6 +136,9 @@
         </div>
 
         <div class="flex items-center gap-1.5 pointer-events-auto shrink-0">
+          <button id="btn-mini-pip" class="hud-glass rounded-full w-10 h-10 flex items-center justify-center text-emerald-300 active:scale-95 transition" title="작은 화면 미리보기">
+            <i data-lucide="picture-in-picture-2" class="w-4 h-4"></i>
+          </button>
           <button id="btn-torch" class="hud-glass rounded-full w-10 h-10 flex items-center justify-center text-zinc-300 active:scale-95 transition" title="플래시(토치)">
             <i id="torch-icon" data-lucide="zap-off" class="w-4 h-4"></i>
           </button>
@@ -425,76 +428,80 @@
     </div>
   </div>
 
-  <!-- In-App Web Viewer Overlay (Record while browsing) -->
-  <div id="web-overlay" class="hidden fixed inset-0 z-40 bg-zinc-950 flex flex-col">
-    <!-- Top Mini Controls Bar -->
-    <div class="pt-safe px-3 pb-2 bg-zinc-950 border-b border-zinc-800 space-y-2 shrink-0">
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2 min-w-0">
-          <span id="web-rec-dot" class="w-2 h-2 rounded-full bg-zinc-500 shrink-0"></span>
-          <span id="web-rec-status" class="text-xs font-semibold text-zinc-300 shrink-0">대기</span>
-          <span id="web-rec-timer" class="text-xs font-mono text-zinc-100 tabular-nums hidden">00:00</span>
-        </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button id="btn-web-lock" class="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-medium text-amber-300 flex items-center gap-1 active:scale-95 transition disabled:opacity-40" disabled>
-            <i data-lucide="shield" class="w-3.5 h-3.5"></i>
-            잠금
-          </button>
-          <button id="btn-web-blackout" class="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-medium text-indigo-300 flex items-center gap-1 active:scale-95 transition">
-            <i data-lucide="moon" class="w-3.5 h-3.5"></i>
-            절전
-          </button>
-          <button id="btn-web-rec-toggle" class="px-2.5 py-1.5 rounded-lg bg-red-600 text-[11px] font-semibold text-white active:scale-95 transition">
-            녹화 시작
-          </button>
-          <button id="btn-web-close" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 text-[11px] font-medium text-zinc-100 active:scale-95 transition">
-            카메라
-          </button>
-        </div>
-      </div>
-
-      <!-- Address Bar -->
-      <form id="web-url-form" class="flex items-center gap-1.5">
-        <div class="flex-1 flex items-center bg-zinc-900 border border-zinc-800 rounded-xl px-2.5 py-1.5 gap-1.5">
-          <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-500 shrink-0"></i>
-          <input id="web-url-input" type="url" inputmode="url" autocapitalize="none" autocorrect="off" placeholder="https:// 주소 입력 (예: https://ko.m.wikipedia.org)" class="w-full bg-transparent text-xs text-white placeholder-zinc-500 focus:outline-none" />
-        </div>
-        <button type="submit" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white shrink-0 active:scale-95 transition">
-          이동
-        </button>
-        <button type="button" id="btn-web-reload" class="w-8 h-8 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-300 shrink-0 active:scale-95 transition" title="새로고침">
-          <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
-        </button>
-      </form>
-
-      <!-- Quick Bookmarks -->
-      <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-        <button type="button" data-url="https://ko.m.wikipedia.org" class="web-bookmark px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-300 whitespace-nowrap shrink-0">위키백과</button>
-        <button type="button" data-url="https://en.m.wikipedia.org" class="web-bookmark px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-300 whitespace-nowrap shrink-0">Wikipedia</button>
-        <button type="button" data-url="https://www.openstreetmap.org" class="web-bookmark px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-300 whitespace-nowrap shrink-0">지도(OSM)</button>
-        <button type="button" data-url="https://archive.org" class="web-bookmark px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-300 whitespace-nowrap shrink-0">Archive.org</button>
-      </div>
-    </div>
-
-    <!-- Embedded Frame -->
+  <!-- In-App Web Viewer Overlay (Full-screen iOS Safari-style) -->
+  <div id="web-overlay" class="hidden fixed inset-0 z-40 bg-white flex flex-col">
+    <!-- Full-screen Webpage Frame -->
     <div class="relative flex-1 w-full bg-white overflow-hidden">
       <iframe id="web-iframe" class="w-full h-full border-0 bg-white" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" src="about:blank"></iframe>
 
-      <!-- Empty / Helper Notice -->
-      <div id="web-empty-state" class="absolute inset-0 bg-zinc-950 flex flex-col items-center justify-center px-6 text-center">
-        <div class="w-12 h-12 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-3">
-          <i data-lucide="globe" class="w-6 h-6 text-sky-400"></i>
+      <!-- Clean Safari-style Start Page (shown before navigating) -->
+      <div id="web-empty-state" class="absolute inset-0 bg-[#f2f2f7] text-zinc-900 flex flex-col px-5 pt-safe pb-8 overflow-y-auto">
+        <div class="mt-8 mb-5">
+          <h3 class="text-2xl font-bold tracking-tight text-zinc-900">즐겨찾기</h3>
         </div>
-        <h3 class="text-sm font-semibold text-white mb-1.5">웹페이지를 보면서 촬영하기</h3>
-        <p class="text-xs text-zinc-400 max-w-xs leading-relaxed mb-4">
-          위 주소창에 URL을 입력하거나 빠른 북마크를 누르면, 녹화를 멈추지 않고 이 화면에서 웹페이지를 볼 수 있습니다.
-        </p>
-        <div class="rounded-xl bg-zinc-900/70 border border-zinc-800 px-3.5 py-2.5 text-[11px] text-zinc-400 max-w-xs leading-relaxed text-left space-y-1">
-          <div>• <span class="text-zinc-200 font-medium">보안 정책 안내:</span> 네이버·구글·유튜브 등 일부 대형 사이트는 외부 삽입 차단(`X-Frame-Options`) 때문에 빈 화면으로 보일 수 있습니다.</div>
-          <div>• 삽입이 허용된 위키백과·블로그·문서 페이지는 정상적으로 열립니다.</div>
+        <div class="grid grid-cols-4 gap-3 mb-8">
+          <button type="button" data-url="https://ko.m.wikipedia.org" class="web-bookmark flex flex-col items-center gap-1.5">
+            <span class="w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center text-lg font-bold text-zinc-800">W</span>
+            <span class="text-[11px] text-zinc-600 truncate w-full text-center">위키백과</span>
+          </button>
+          <button type="button" data-url="https://en.m.wikipedia.org" class="web-bookmark flex flex-col items-center gap-1.5">
+            <span class="w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center text-lg font-bold text-zinc-700">En</span>
+            <span class="text-[11px] text-zinc-600 truncate w-full text-center">Wikipedia</span>
+          </button>
+          <button type="button" data-url="https://www.openstreetmap.org" class="web-bookmark flex flex-col items-center gap-1.5">
+            <span class="w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center text-sky-600">
+              <i data-lucide="map" class="w-6 h-6"></i>
+            </span>
+            <span class="text-[11px] text-zinc-600 truncate w-full text-center">지도</span>
+          </button>
+          <button type="button" data-url="https://archive.org" class="web-bookmark flex flex-col items-center gap-1.5">
+            <span class="w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center text-zinc-700">
+              <i data-lucide="landmark" class="w-6 h-6"></i>
+            </span>
+            <span class="text-[11px] text-zinc-600 truncate w-full text-center">Archive</span>
+          </button>
+        </div>
+        <div class="rounded-2xl bg-white/80 p-3.5 text-[11px] text-zinc-500 leading-relaxed shadow-sm">
+          아래 주소창을 눌러 원하는 URL을 입력하세요. 일부 사이트는 보안 정책(<code class="text-[10px]">X-Frame-Options</code>)으로 표시되지 않을 수 있습니다.
+          <div class="mt-1.5 text-zinc-400">카메라 화면으로 돌아가려면 우측 하단 탭 아이콘(□)을 길게 누르세요.</div>
         </div>
       </div>
     </div>
+
+    <!-- Authentic iOS Safari-style Bottom Bar (zero recording buttons) -->
+    <div id="safari-bar" class="shrink-0 bg-[#f7f7f9]/95 backdrop-blur-xl border-t border-zinc-300/60 px-3 pt-2 pb-safe">
+      <div class="flex items-center gap-2 max-w-lg mx-auto">
+        <button type="button" id="btn-web-back" class="w-8 h-8 flex items-center justify-center text-zinc-700 active:opacity-50 shrink-0" aria-label="뒤로">
+          <i data-lucide="chevron-left" class="w-5 h-5"></i>
+        </button>
+
+        <form id="web-url-form" class="flex-1 flex items-center bg-zinc-200/80 rounded-full px-3 h-9 gap-1.5 min-w-0">
+          <button type="button" id="btn-safari-pip" class="w-5 h-5 flex items-center justify-center text-zinc-500 active:opacity-50 shrink-0" aria-label="보안 정보">
+            <i data-lucide="lock" class="w-3 h-3"></i>
+          </button>
+          <input id="web-url-input" type="url" inputmode="url" autocapitalize="none" autocorrect="off" placeholder="웹사이트 검색 또는 입력" class="w-full bg-transparent text-[13px] text-zinc-900 placeholder-zinc-500 text-center focus:text-left focus:outline-none truncate" />
+          <button type="button" id="btn-web-reload" class="w-6 h-6 flex items-center justify-center text-zinc-600 active:opacity-50 shrink-0" aria-label="새로고침">
+            <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+          </button>
+        </form>
+
+        <button type="button" id="btn-web-close" class="w-8 h-8 flex items-center justify-center text-zinc-700 active:opacity-50 shrink-0" aria-label="탭">
+          <i data-lucide="copy" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Draggable Floating Mini Camera Preview (works over Blackout & Web View) -->
+  <div id="mini-pip" class="hidden fixed z-[10001] rounded-2xl overflow-hidden bg-black border border-white/25 shadow-2xl touch-none" style="width: 112px; height: 150px; top: 84px; right: 14px;">
+    <video id="mini-pip-video" class="w-full h-full object-cover pointer-events-none" autoplay playsinline muted></video>
+    <div id="mini-pip-dot" class="hidden absolute top-2 left-2 w-2 h-2 rounded-full bg-red-500 rec-pulse shadow"></div>
+    <button type="button" id="btn-mini-pip-close" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center active:scale-90 transition" aria-label="닫기">
+      <i data-lucide="x" class="w-3.5 h-3.5"></i>
+    </button>
+    <button type="button" id="btn-mini-pip-size" class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/60 text-[9px] font-medium text-zinc-200">
+      크기
+    </button>
   </div>
 
   <!-- Toast Notification -->
@@ -696,6 +703,11 @@
         const preview = el('camera-preview');
         preview.srcObject = stream;
         await preview.play().catch(() => {});
+        const miniVid = el('mini-pip-video');
+        if (miniVid) {
+          miniVid.srcObject = stream;
+          miniVid.play().catch(() => {});
+        }
 
         el('camera-placeholder').classList.add('hidden');
 
@@ -891,6 +903,7 @@
       if (state.isRecording) {
         inner.className = 'w-8 h-8 rounded-md bg-red-500 transition-all duration-200';
         dot.className = 'w-2 h-2 rounded-full bg-red-500 rec-pulse';
+        el('mini-pip-dot').classList.remove('hidden');
         text.textContent = 'REC';
         timer.classList.remove('hidden');
         meta.classList.remove('hidden');
@@ -898,6 +911,7 @@
       } else {
         inner.className = 'w-14 h-14 rounded-full bg-red-600 transition-all duration-200';
         dot.className = 'w-2 h-2 rounded-full bg-zinc-500';
+        el('mini-pip-dot').classList.add('hidden');
         text.textContent = '대기';
         timer.classList.add('hidden');
         meta.classList.add('hidden');
@@ -908,31 +922,7 @@
       updateWebRecUI();
     }
 
-    function updateWebRecUI() {
-      const dot = el('web-rec-dot');
-      const status = el('web-rec-status');
-      const timer = el('web-rec-timer');
-      const toggle = el('btn-web-rec-toggle');
-      const lock = el('btn-web-lock');
-      if (!dot) return;
-      if (state.isRecording) {
-        dot.className = 'w-2 h-2 rounded-full bg-red-500 rec-pulse shrink-0';
-        status.textContent = 'REC';
-        status.className = 'text-xs font-semibold text-red-400 shrink-0';
-        timer.classList.remove('hidden');
-        toggle.textContent = '정지';
-        toggle.className = 'px-2.5 py-1.5 rounded-lg bg-zinc-700 text-[11px] font-semibold text-white active:scale-95 transition';
-        lock.disabled = false;
-      } else {
-        dot.className = 'w-2 h-2 rounded-full bg-zinc-500 shrink-0';
-        status.textContent = '대기';
-        status.className = 'text-xs font-semibold text-zinc-300 shrink-0';
-        timer.classList.add('hidden');
-        toggle.textContent = '녹화 시작';
-        toggle.className = 'px-2.5 py-1.5 rounded-lg bg-red-600 text-[11px] font-semibold text-white active:scale-95 transition';
-        lock.disabled = true;
-      }
-    }
+    function updateWebRecUI() {}
 
     function updateLockUI() {
       el('locked-pill').classList.toggle('hidden', !state.currentClipLocked);
@@ -1340,12 +1330,22 @@
         updateWebRecUI();
         if (window.lucide) lucide.createIcons();
       });
-      el('btn-web-close').addEventListener('click', () => {
+      el('btn-web-back').addEventListener('click', () => {
+        try { el('web-iframe').contentWindow.history.back(); } catch (e) {}
+      });
+      let webCloseHold = null;
+      const webCloseBtn = el('btn-web-close');
+      webCloseBtn.addEventListener('pointerdown', () => {
+        clearTimeout(webCloseHold);
+        webCloseHold = setTimeout(() => {
+          el('web-overlay').classList.add('hidden');
+        }, 600);
+      });
+      webCloseBtn.addEventListener('pointerup', () => clearTimeout(webCloseHold));
+      webCloseBtn.addEventListener('pointercancel', () => clearTimeout(webCloseHold));
+      webCloseBtn.addEventListener('dblclick', () => {
         el('web-overlay').classList.add('hidden');
       });
-      el('btn-web-rec-toggle').addEventListener('click', toggleRecording);
-      el('btn-web-lock').addEventListener('click', () => lockCurrentSegment('수동'));
-      el('btn-web-blackout').addEventListener('click', enterBlackout);
       el('web-url-form').addEventListener('submit', (e) => {
         e.preventDefault();
         navigateWebViewer(el('web-url-input').value);
@@ -1357,6 +1357,69 @@
       document.querySelectorAll('.web-bookmark').forEach((btn) => {
         btn.addEventListener('click', () => navigateWebViewer(btn.dataset.url));
       });
+
+      // Floating Mini Preview (one-tap toggle + drag + size toggle)
+      let pipSizeIdx = 0;
+      const pipSizes = [
+        { w: 112, h: 150 },
+        { w: 164, h: 220 },
+        { w: 80, h: 108 }
+      ];
+
+      function toggleMiniPip() {
+        const pip = el('mini-pip');
+        const opening = pip.classList.contains('hidden');
+        pip.classList.toggle('hidden', !opening);
+        if (opening && state.stream) {
+          const mv = el('mini-pip-video');
+          if (mv.srcObject !== state.stream) mv.srcObject = state.stream;
+          mv.play().catch(() => {});
+        }
+        el('mini-pip-dot').classList.toggle('hidden', !state.isRecording);
+      }
+
+      el('btn-mini-pip').addEventListener('click', toggleMiniPip);
+      el('btn-safari-pip').addEventListener('click', toggleMiniPip);
+      el('btn-mini-pip-close').addEventListener('click', (e) => {
+        e.stopPropagation();
+        el('mini-pip').classList.add('hidden');
+      });
+      el('btn-mini-pip-size').addEventListener('click', (e) => {
+        e.stopPropagation();
+        pipSizeIdx = (pipSizeIdx + 1) % pipSizes.length;
+        const s = pipSizes[pipSizeIdx];
+        const pip = el('mini-pip');
+        pip.style.width = `${s.w}px`;
+        pip.style.height = `${s.h}px`;
+      });
+
+      // Drag support for Mini PiP
+      const pipEl = el('mini-pip');
+      let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+      pipEl.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button')) return;
+        dragging = true;
+        const rect = pipEl.getBoundingClientRect();
+        origLeft = rect.left;
+        origTop = rect.top;
+        startX = e.clientX;
+        startY = e.clientY;
+        pipEl.style.right = 'auto';
+        pipEl.style.left = `${origLeft}px`;
+        pipEl.style.top = `${origTop}px`;
+        pipEl.setPointerCapture(e.pointerId);
+      });
+      pipEl.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const maxX = window.innerWidth - pipEl.offsetWidth;
+        const maxY = window.innerHeight - pipEl.offsetHeight;
+        const nx = Math.max(0, Math.min(maxX, origLeft + (e.clientX - startX)));
+        const ny = Math.max(0, Math.min(maxY, origTop + (e.clientY - startY)));
+        pipEl.style.left = `${nx}px`;
+        pipEl.style.top = `${ny}px`;
+      });
+      pipEl.addEventListener('pointerup', () => { dragging = false; });
+      pipEl.addEventListener('pointercancel', () => { dragging = false; });
 
       // Re-acquire wakeLock & warn if backgrounded while recording
       document.addEventListener('visibilitychange', () => {
