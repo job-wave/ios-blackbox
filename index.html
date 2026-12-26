@@ -136,6 +136,9 @@
         </div>
 
         <div class="flex items-center gap-1.5 pointer-events-auto shrink-0">
+          <button id="btn-torch" class="hud-glass rounded-full w-10 h-10 flex items-center justify-center text-zinc-300 active:scale-95 transition" title="플래시(토치)">
+            <i id="torch-icon" data-lucide="zap-off" class="w-4 h-4"></i>
+          </button>
           <button id="btn-web-view" class="hud-glass rounded-full w-10 h-10 flex items-center justify-center text-sky-300 active:scale-95 transition" title="웹페이지 보며 촬영">
             <i data-lucide="globe" class="w-4 h-4"></i>
           </button>
@@ -195,9 +198,12 @@
   <div id="blackout-overlay" class="hidden flex flex-col items-center justify-center">
     <!-- Drifting dim indicator to prevent OLED burn-in -->
     <div id="blackout-indicator" class="pointer-events-none flex flex-col items-center gap-2 transition-all duration-1000" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);">
-      <div class="flex items-center gap-2 opacity-20">
-        <span id="bo-dot" class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-        <span id="bo-clock" class="text-xs font-mono text-zinc-500 tabular-nums">00:00</span>
+      <div id="bo-content" class="flex flex-col items-center gap-1" style="opacity: 0.2;">
+        <div id="bo-now-time" class="hidden text-3xl font-mono font-semibold tabular-nums tracking-wider text-zinc-500">00:00</div>
+        <div class="flex items-center gap-2">
+          <span id="bo-dot" class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+          <span id="bo-clock" class="text-xs font-mono text-zinc-500 tabular-nums">00:00</span>
+        </div>
       </div>
       <span id="bo-hint" class="text-[10px] text-zinc-800 tracking-tight transition-opacity duration-700">
         두 번 탭 또는 길게 눌러 해제
@@ -223,12 +229,14 @@
         <div>
           <label class="block text-xs font-semibold text-zinc-400 uppercase tracking-wide mb-2">화질 프리셋 (기종 최대치 자동 요청)</label>
           <select id="opt-quality" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-red-500">
+            <option value="4k120">4K · 120fps 요청 (최대 프레임 우선)</option>
+            <option value="1080p120">Full HD 1080p · 120fps 요청</option>
             <option value="max">최고 화질 자동 (4K / 60fps 우선)</option>
             <option value="1080p60">Full HD 1080p · 60fps (권장)</option>
             <option value="1080p30">Full HD 1080p · 30fps (발열 절감)</option>
             <option value="720p30">HD 720p · 30fps (장시간 녹화)</option>
           </select>
-          <p class="text-[11px] text-zinc-500 mt-1.5">iPhone Safari는 기기가 허용하는 최대 해상도로 자동 조정합니다. 실제 적용값은 상단 배지에 표시됩니다.</p>
+          <p class="text-[11px] text-zinc-500 mt-1.5">Safari가 120fps를 허용하지 않는 기기에서는 지원되는 최대 FPS(보통 60fps)로 자동 전환됩니다. 실제 값은 상단 배지에 표시됩니다.</p>
         </div>
 
         <!-- Loop duration -->
@@ -276,10 +284,62 @@
 
           <div class="flex items-center justify-between gap-3 bg-zinc-900/70 border border-zinc-800/80 rounded-xl px-3.5 py-3">
             <div>
-              <div class="text-sm font-medium text-white">절전 화면 미세 시계 표시</div>
-              <div class="text-[11px] text-zinc-500">끄면 완전한 #000000 순수 블랙 화면 유지</div>
+              <div class="text-sm font-medium text-white">앱 실행 즉시 자동 녹화</div>
+              <div class="text-[11px] text-zinc-500">권한이 허용된 상태에서 열자마자 바로 촬영</div>
             </div>
-            <input id="opt-bo-clock" type="checkbox" checked class="w-5 h-5 accent-red-600 rounded" />
+            <input id="opt-auto-start" type="checkbox" class="w-5 h-5 accent-red-600 rounded" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-zinc-400 mb-1.5">자동 사진 촬영</label>
+              <select id="opt-photo-interval" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white">
+                <option value="0">사용 안 함</option>
+                <option value="1">1초 간격</option>
+                <option value="3">3초 간격</option>
+                <option value="5">5초 간격</option>
+                <option value="10">10초 간격</option>
+                <option value="15">15초 간격</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-zinc-400 mb-1.5">절전 해제 방식</label>
+              <select id="opt-unlock-gesture" class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white">
+                <option value="both">두 번 탭 / 길게</option>
+                <option value="hold">1.2초 길게 누르기</option>
+                <option value="double">두 번 탭</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-zinc-900/70 border border-zinc-800/80 p-3.5 space-y-3">
+            <div class="text-sm font-medium text-white">절전 화면 표시 스타일</div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] text-zinc-400 mb-1">표시 모드</label>
+                <select id="opt-bo-mode" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white">
+                  <option value="clock">시계 + 경과시간</option>
+                  <option value="dot">미세 점만</option>
+                  <option value="pure">완전 순수 블랙</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-zinc-400 mb-1">시계 색상</label>
+                <select id="opt-bo-color" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white">
+                  <option value="#71717a">은은한 회색</option>
+                  <option value="#991b1b">다크 레드</option>
+                  <option value="#92400e">다크 앰버</option>
+                  <option value="#166534">딥 그린</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                <span>절전 표시 밝기</span>
+                <span id="bo-opacity-val" class="font-mono text-zinc-300">20%</span>
+              </div>
+              <input id="opt-bo-opacity" type="range" min="5" max="45" step="5" value="20" class="w-full" />
+            </div>
           </div>
 
           <div class="flex items-center justify-between gap-3 bg-zinc-900/70 border border-zinc-800/80 rounded-xl px-3.5 py-3">
@@ -466,19 +526,28 @@
       holdTimeout: null,
       motionListening: false,
       lastImpactAt: 0,
+      torchOn: false,
+      photoIntervalTimer: null,
       settings: {
-        quality: 'max',
+        quality: '4k120',
         segmentSec: 180,
         maxClips: 5,
         autoBlackoutSec: 10,
+        autoStart: false,
+        photoIntervalSec: 0,
         audio: false,
-        showBlackoutClock: true,
+        boMode: 'clock',
+        boColor: '#71717a',
+        boOpacity: 20,
+        unlockGesture: 'both',
         impactEnabled: false,
         impactThreshold: 2.2
       }
     };
 
     const QUALITY_MAP = {
+      '4k120': { width: 3840, height: 2160, fps: 120, bitrate: 24000000, label: '4K 120fps' },
+      '1080p120': { width: 1920, height: 1080, fps: 120, bitrate: 16000000, label: '1080p120' },
       max: { width: 3840, height: 2160, fps: 60, bitrate: 16000000, label: '최고 화질' },
       '1080p60': { width: 1920, height: 1080, fps: 60, bitrate: 10000000, label: '1080p60' },
       '1080p30': { width: 1920, height: 1080, fps: 30, bitrate: 6000000, label: '1080p30' },
@@ -499,7 +568,13 @@
       el('opt-max-clips').value = String(state.settings.maxClips);
       el('opt-auto-blackout').value = String(state.settings.autoBlackoutSec);
       el('opt-audio').checked = state.settings.audio;
-      el('opt-bo-clock').checked = state.settings.showBlackoutClock;
+      el('opt-auto-start').checked = Boolean(state.settings.autoStart);
+      el('opt-photo-interval').value = String(state.settings.photoIntervalSec || 0);
+      el('opt-unlock-gesture').value = state.settings.unlockGesture || 'both';
+      el('opt-bo-mode').value = state.settings.boMode || 'clock';
+      el('opt-bo-color').value = state.settings.boColor || '#71717a';
+      el('opt-bo-opacity').value = String(state.settings.boOpacity ?? 20);
+      el('bo-opacity-val').textContent = `${state.settings.boOpacity ?? 20}%`;
       el('opt-impact').checked = state.settings.impactEnabled;
       el('opt-impact-threshold').value = String(state.settings.impactThreshold);
       el('impact-val').textContent = `${state.settings.impactThreshold.toFixed(1)} G`;
@@ -785,6 +860,7 @@
           }
         }, state.settings.autoBlackoutSec * 1000);
       }
+      startAutoPhotoLoop();
       showToast('블랙박스 녹화를 시작했습니다.');
     }
 
@@ -798,6 +874,7 @@
         try { state.mediaRecorder.stop(); } catch (e) {}
       }
 
+      stopAutoPhotoLoop();
       releaseWakeLock();
       updateRecordingUI();
       showToast('녹화를 중지하고 클립을 저장했습니다.');
@@ -880,30 +957,125 @@
       el('segment-info').textContent = `클립 #${state.clipCounter} · ${formatTime(segSec)}`;
       el('storage-info').textContent = formatBytes(state.currentChunkBytes);
       el('bo-clock').textContent = formatTime(totalSec);
+      const now = new Date();
+      el('bo-now-time').textContent = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
       const wt = el('web-rec-timer');
       if (wt) wt.textContent = formatTime(totalSec);
+    }
+
+    function captureSnapshot() {
+      const video = el('camera-preview');
+      if (!video || !video.videoWidth || !video.videoHeight) return;
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const stamp = `${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+        state.clipCounter += 1;
+        const clip = {
+          id: `photo_${Date.now()}_${state.clipCounter}`,
+          num: state.clipCounter,
+          filename: `photo_${stamp}_${state.clipCounter}.jpg`,
+          blob,
+          url: URL.createObjectURL(blob),
+          size: blob.size,
+          durationSec: 0,
+          isPhoto: true,
+          createdAt: now.toLocaleTimeString('ko-KR', { hour12: false }),
+          locked: false
+        };
+        state.clips.unshift(clip);
+        enforceLoopLimit();
+        updateClipBadge();
+      }, 'image/jpeg', 0.92);
+    }
+
+    function startAutoPhotoLoop() {
+      stopAutoPhotoLoop();
+      const sec = state.settings.photoIntervalSec;
+      if (!sec || sec <= 0) return;
+      state.photoIntervalTimer = setInterval(() => {
+        if (state.isRecording) captureSnapshot();
+      }, sec * 1000);
+    }
+
+    function stopAutoPhotoLoop() {
+      if (state.photoIntervalTimer) {
+        clearInterval(state.photoIntervalTimer);
+        state.photoIntervalTimer = null;
+      }
+    }
+
+    async function toggleTorch() {
+      if (!state.stream) {
+        showToast('먼저 카메라를 연결해주세요.');
+        return;
+      }
+      const vTrack = state.stream.getVideoTracks()[0];
+      if (!vTrack || !vTrack.applyConstraints) {
+        showToast('이 기기/브라우저는 플래시 제어를 지원하지 않습니다.');
+        return;
+      }
+      const caps = vTrack.getCapabilities ? vTrack.getCapabilities() : {};
+      if (!caps.torch) {
+        showToast('현재 Safari/카메라에서 플래시(토치)를 지원하지 않습니다.');
+        return;
+      }
+      try {
+        state.torchOn = !state.torchOn;
+        await vTrack.applyConstraints({ advanced: [{ torch: state.torchOn }] });
+        const btn = el('btn-torch');
+        btn.classList.toggle('text-amber-300', state.torchOn);
+        btn.classList.toggle('text-zinc-300', !state.torchOn);
+        showToast(state.torchOn ? '플래시를 켰습니다.' : '플래시를 껐습니다.');
+      } catch (e) {
+        state.torchOn = false;
+        showToast('플래시 제어에 실패했습니다.');
+      }
     }
 
     function enterBlackout() {
       state.isBlackout = true;
       el('blackout-overlay').classList.remove('hidden');
       const ind = el('blackout-indicator');
-      ind.style.display = state.settings.showBlackoutClock ? 'flex' : 'none';
+      const boContent = el('bo-content');
+      const nowTime = el('bo-now-time');
+      const mode = state.settings.boMode || 'clock';
+      const color = state.settings.boColor || '#71717a';
+      const opacity = (state.settings.boOpacity ?? 20) / 100;
+
+      ind.style.display = mode === 'pure' ? 'none' : 'flex';
+      boContent.style.opacity = String(opacity);
+      nowTime.style.color = color;
+      el('bo-clock').style.color = color;
+      nowTime.classList.toggle('hidden', mode !== 'clock');
+      el('bo-clock').classList.toggle('hidden', mode !== 'clock');
+
+      const now = new Date();
+      nowTime.textContent = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+
       el('bo-dot').className = state.isRecording
         ? 'w-1.5 h-1.5 rounded-full bg-red-600 rec-pulse'
         : 'w-1.5 h-1.5 rounded-full bg-zinc-700';
 
-      el('bo-hint').style.opacity = '1';
-      setTimeout(() => { el('bo-hint').style.opacity = '0.08'; }, 2200);
+      const g = state.settings.unlockGesture || 'both';
+      el('bo-hint').textContent = g === 'hold' ? '1.2초 길게 눌러 해제' : (g === 'double' ? '두 번 탭해 해제' : '두 번 탭 또는 길게 눌러 해제');
+      el('bo-hint').style.opacity = mode === 'pure' ? '0' : '1';
+      setTimeout(() => { el('bo-hint').style.opacity = mode === 'pure' ? '0' : '0.06'; }, 2200);
 
       // Pause preview element rendering overhead (video track continues recording)
       el('camera-preview').style.opacity = '0';
 
       clearInterval(state.driftInterval);
       state.driftInterval = setInterval(() => {
-        if (!state.settings.showBlackoutClock) return;
-        const x = 30 + Math.random() * 40;
-        const y = 30 + Math.random() * 40;
+        if (mode === 'pure') return;
+        const x = 25 + Math.random() * 50;
+        const y = 25 + Math.random() * 50;
         ind.style.left = `${x}%`;
         ind.style.top = `${y}%`;
       }, 45000);
@@ -983,15 +1155,15 @@
       list.innerHTML = state.clips.map((c) => `
         <div class="rounded-2xl bg-zinc-900 border ${c.locked ? 'border-amber-500/40' : 'border-zinc-800'} p-3 flex items-center justify-between gap-3">
           <button data-action="play" data-id="${c.id}" class="flex items-center gap-3 min-w-0 flex-1 text-left">
-            <div class="w-11 h-11 rounded-xl bg-zinc-800 flex items-center justify-center shrink-0">
-              <i data-lucide="play" class="w-4 h-4 text-zinc-200 ml-0.5"></i>
+            <div class="w-11 h-11 rounded-xl bg-zinc-800 flex items-center justify-center shrink-0 overflow-hidden">
+              ${c.isPhoto ? `<img src="${c.url}" class="w-full h-full object-cover" alt="photo" />` : `<i data-lucide="play" class="w-4 h-4 text-zinc-200 ml-0.5"></i>`}
             </div>
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
-                <span class="text-sm font-medium text-white truncate">클립 #${c.num} · ${c.createdAt}</span>
+                <span class="text-sm font-medium text-white truncate">${c.isPhoto ? '사진' : '클립'} #${c.num} · ${c.createdAt}</span>
                 ${c.locked ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold shrink-0">잠금</span>' : ''}
               </div>
-              <div class="text-[11px] text-zinc-400 font-mono">${formatTime(c.durationSec)} · ${formatBytes(c.size)}</div>
+              <div class="text-[11px] text-zinc-400 font-mono">${c.isPhoto ? 'JPG' : formatTime(c.durationSec)} · ${formatBytes(c.size)}</div>
             </div>
           </button>
           <div class="flex items-center gap-1 shrink-0">
@@ -1018,10 +1190,16 @@
       el('btn-lock-clip').addEventListener('click', () => lockCurrentSegment('수동'));
 
       // Blackout double-tap or long-press unlock
+      el('btn-torch').addEventListener('click', toggleTorch);
+      el('opt-bo-opacity').addEventListener('input', (e) => {
+        el('bo-opacity-val').textContent = `${e.target.value}%`;
+      });
+
       const bo = el('blackout-overlay');
-      bo.addEventListener('pointerdown', (e) => {
+      bo.addEventListener('pointerdown', () => {
+        const gesture = state.settings.unlockGesture || 'both';
         const now = Date.now();
-        if (now - state.lastTapTime < 320) {
+        if ((gesture === 'both' || gesture === 'double') && now - state.lastTapTime < 320) {
           clearTimeout(state.holdTimeout);
           state.lastTapTime = 0;
           exitBlackout();
@@ -1029,9 +1207,11 @@
         }
         state.lastTapTime = now;
         clearTimeout(state.holdTimeout);
-        state.holdTimeout = setTimeout(() => {
-          exitBlackout();
-        }, 1200);
+        if (gesture === 'both' || gesture === 'hold') {
+          state.holdTimeout = setTimeout(() => {
+            exitBlackout();
+          }, 1200);
+        }
       });
       bo.addEventListener('pointerup', () => clearTimeout(state.holdTimeout));
       bo.addEventListener('pointercancel', () => clearTimeout(state.holdTimeout));
@@ -1064,7 +1244,12 @@
         state.settings.maxClips = Number(el('opt-max-clips').value);
         state.settings.autoBlackoutSec = Number(el('opt-auto-blackout').value);
         state.settings.audio = el('opt-audio').checked;
-        state.settings.showBlackoutClock = el('opt-bo-clock').checked;
+        state.settings.autoStart = el('opt-auto-start').checked;
+        state.settings.photoIntervalSec = Number(el('opt-photo-interval').value);
+        state.settings.unlockGesture = el('opt-unlock-gesture').value;
+        state.settings.boMode = el('opt-bo-mode').value;
+        state.settings.boColor = el('opt-bo-color').value;
+        state.settings.boOpacity = Number(el('opt-bo-opacity').value);
         state.settings.impactEnabled = el('opt-impact').checked;
         state.settings.impactThreshold = Number(el('opt-impact-threshold').value);
         saveSettings();
@@ -1112,6 +1297,10 @@
         const clip = state.clips[idx];
 
         if (action === 'play') {
+          if (clip.isPhoto) {
+            showToast('사진은 다운로드 버튼으로 바로 저장할 수 있습니다.');
+            return;
+          }
           el('clip-player').src = clip.url;
           el('clip-player-title').textContent = clip.filename;
           el('clip-player-wrap').classList.remove('hidden');
@@ -1182,6 +1371,11 @@
     updateCodecInfo();
     bindEvents();
     if (window.lucide) lucide.createIcons();
+    if (state.settings.autoStart) {
+      initCamera().then((ok) => {
+        if (ok && !state.isRecording) toggleRecording();
+      });
+    }
   </script>
 </body>
 </html>
